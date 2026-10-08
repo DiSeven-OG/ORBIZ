@@ -1,0 +1,21 @@
+{
+  "fornecedores": [
+    {"nome":"GoOn","cnpj":"01397852000550"},
+    {"nome":"Som Maior","cnpj":"00155854000147"},
+    {"nome":"Discabos","cnpj":"00898953000461"},
+    {"nome":"Biltech","cnpj":"12847675000230"},
+    {"nome":"Nortul","cnpj":"15077857000187"},
+    {"nome":"Audiogene","cnpj":"07386109000158"},
+    {"nome":"Controlart","cnpj":"28436336000200"},
+    {"nome":"Chiave","cnpj":"09380263000148"},
+    {"nome":"Lumibras","cnpj":"87847711000184"}
+  ],
+  "estrutura_produto": {
+    "nome": "Nome do produto",
+    "sku": "SKU-001",
+    "categoria": "Automação",
+    "unidade": "un",
+    "preco": 0,
+    "searchKeywords": ["nome", "sku"]
+  }
+}

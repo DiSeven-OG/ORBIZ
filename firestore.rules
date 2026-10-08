@@ -1,0 +1,259 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function meExists() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function active() { return meExists() && me().ativo == true; }
+    function isAdmin() { return active() && me().role == 'admin'; }
+
+    // Funções operacionais vêm do cadastro protegido, alterado somente por administradores.
+    function staffIn(functions) { return active() && exists(/databases/$(database)/documents/pontoV3Funcionarios/$(request.auth.uid)) && employee(request.auth.uid).ativo == true && employee(request.auth.uid).funcao in functions; }
+    function salesAccess() { return isAdmin() || staffIn(['vendedor','supervisor_vendedor']); }
+    match /users/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid && (!meExists() || active())) || isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.role == 'cliente'
+                    && request.resource.data.ativo == true;
+      allow update: if isAdmin()
+                    || (active() && request.auth.uid == uid
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role','ativo']));
+      allow delete: if isAdmin();
+
+      match /data/{dataId} {
+        allow read: if active() && request.auth.uid == uid && (dataId != 'orc' || salesAccess());
+        allow write: if active() && request.auth.uid == uid && (!(dataId in ['orc','cat']) || salesAccess());
+      }
+
+      match /produtoOverrides/{produtoId} {
+        allow read: if active() && request.auth.uid == uid;
+        allow create, update, delete: if active() && request.auth.uid == uid && salesAccess();
+      }
+    }
+
+    match /produtosCatalogo/{produtoId} {
+      allow read: if active();
+      allow create, update, delete: if salesAccess();
+    }
+
+    match /fornecedores/{cnpj} {
+      allow read: if active();
+      allow create, update, delete: if salesAccess();
+      match /produtos/{produtoId} {
+        allow read: if active();
+        allow create, update, delete: if salesAccess();
+      }
+    }
+
+    match /marcas/{marcaId} {
+      allow read: if active();
+      allow create, update, delete: if salesAccess();
+    }
+    match /pontoFuncionarios/{uid} {
+      allow read: if active() && (request.auth.uid == uid || isAdmin());
+    }
+    match /pontoUnidades/{id} { allow read: if active(); }
+    match /pontoDias/{id} { allow read: if active() && (resource.data.uid == request.auth.uid || isAdmin()); }
+    match /pontoOcorrencias/{id} { allow read: if active() && (resource.data.uid == request.auth.uid || isAdmin()); }
+    match /pontoAjustes/{id} { allow read: if active() && (resource.data.uid == request.auth.uid || isAdmin()); }
+    match /pontoCadastroLogs/{id} { allow read: if isAdmin(); }
+    // Ponto Spark v3. request.time é a única fonte de tempo para gravações reais.
+    function now() { return request.time; }
+    function epoch(t) { return int((t - duration.value(3, 'h')).toMillis() / 86400000); }
+    function week(day) { return (day + 4) % 7; }
+    function validEpoch(day) { return day is int && day >= 0 && day <= 100000; }
+    function start(day) { return timestamp.value(day * 86400000 + 10800000); }
+    function dayId(uid, day) { return uid + '_' + string(day); }
+    function reason(s) { return s is string && s.size() >= 8 && s.size() <= 1500 && s.matches('(?s)\\S.*\\S'); }
+    function funcValid(f) { return f in ['vendedor','supervisor_vendedor','auxiliar_administrativo','tecnico','auxiliar']; }
+    function unitFor(f) { return f in ['tecnico','auxiliar'] ? 'unidade2' : 'unidade1'; }
+    function sequence(day) { return week(day) == 6 ? ['entrada','saida'] : ['entrada','saida_almoco','retorno_almoco','saida']; }
+    function expected(f, day) { return week(day) == 0 ? 0 : week(day) == 6 ? (unitFor(f) == 'unidade1' ? 300 : 240) : (f in ['vendedor','supervisor_vendedor'] ? 540 : 480); }
+    function employee(uid) { return get(/databases/$(database)/documents/pontoV3Funcionarios/$(uid)).data; }
+    function worker(uid) { return active() && request.auth.uid == uid && employee(uid).ativo == true && funcValid(employee(uid).funcao); }
+    function pointReadable(uid) { return active() && (request.auth.uid == uid || isAdmin()); }
+    match /pontoV3Relogio/{uid} {
+      allow read: if active() && request.auth.uid == uid;
+      allow create, update: if active() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == now();
+    }
+    function prior(col, id) { return exists(/databases/$(database)/documents/$(col)/$(id)) ? get(/databases/$(database)/documents/$(col)/$(id)).data : null; }
+    function auditPair(aid, kind, target, before, after) {
+      let p = /databases/$(database)/documents/pontoV3Auditoria/$(aid);
+      let a = getAfter(p).data;
+      return !exists(p) && a.kind == kind && a.target == target && a.antes == before && a.depois == after
+        && a.adminUid == request.auth.uid && a.createdAt == now() && a.revision == after.revision && reason(a.motivo);
+    }
+    function employeeData(d) {
+      return d.keys().hasOnly(['nome','funcao','ativo','revision','updatedAt','adminUid','lastAuditId'])
+        && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 120 && funcValid(d.funcao) && d.ativo is bool
+        && d.revision is int && d.revision >= 1 && d.updatedAt == now() && d.adminUid == request.auth.uid;
+    }
+    function unitData(d) {
+      return d.keys().hasOnly(['position','raioMetros','revision','updatedAt','adminUid','lastAuditId'])
+        && d.position is latlng && d.raioMetros is number && d.raioMetros > 0 && d.raioMetros <= 1000
+        && d.revision is int && d.revision >= 1 && d.updatedAt == now() && d.adminUid == request.auth.uid;
+    }
+    match /pontoV3Funcionarios/{uid} {
+      allow read: if pointReadable(uid);
+      allow create, update: if isAdmin() && exists(/databases/$(database)/documents/users/$(uid))
+        && employeeData(request.resource.data)
+        && request.resource.data.revision == (resource == null ? 0 : resource.data.revision) + 1
+        && request.resource.data.lastAuditId == 'funcionario_' + uid + '_' + string(request.resource.data.revision)
+        && auditPair(request.resource.data.lastAuditId, 'funcionario', uid, resource == null ? null : resource.data, request.resource.data);
+    }
+    match /pontoV3Unidades/{id} {
+      allow read: if active();
+      allow create, update: if isAdmin() && id in ['unidade1','unidade2'] && unitData(request.resource.data)
+        && request.resource.data.revision == (resource == null ? 0 : resource.data.revision) + 1
+        && request.resource.data.lastAuditId == 'unidade_' + id + '_' + string(request.resource.data.revision)
+        && auditPair(request.resource.data.lastAuditId, 'unidade', id, resource == null ? null : resource.data, request.resource.data);
+    }
+    function pad(n) { return n < 10 ? '0' + string(n) : string(n); }
+    function legacyId(uid, day) { let t = timestamp.value(day * 86400000); return uid + '_' + string(t.year()) + '-' + pad(t.month()) + '-' + pad(t.day()); }
+    function legacyPolicy(d) { let p = /databases/$(database)/documents/pontoDias/$(legacyId(d.uid,d.epochDay)); return d.mode == 'correcao' && exists(p) && get(p).data.uid == d.uid && d.types == get(p).data.types && d.unidade == get(p).data.unidade && d.expectedMinutes == get(p).data.expectedMinutes; }
+    function dayData(d, id) {
+      return d.keys().hasOnly(['uid','epochDay','funcao','unidade','types','expectedMinutes','count','revision','lastAt','updatedAt','mode','marcas','lastAuditId'])
+        && d.uid is string && validEpoch(d.epochDay) && id == dayId(d.uid,d.epochDay) && week(d.epochDay) != 0
+        && funcValid(d.funcao) && d.types == sequence(d.epochDay)
+        && (d.unidade == unitFor(d.funcao) && d.expectedMinutes == expected(d.funcao,d.epochDay) || legacyPolicy(d))
+        && d.count is int && d.count >= 1 && d.count <= d.types.size() && d.revision is int && d.revision >= 1
+        && d.lastAt == now() && d.updatedAt == now();
+    }
+    function gps(d, unit) {
+      let cfg = get(/databases/$(database)/documents/pontoV3Unidades/$(unit)).data;
+      return d.position is latlng && d.accuracy is number && d.accuracy >= 0 && d.accuracy <= 50
+        && cfg.position is latlng && cfg.raioMetros > 0 && cfg.raioMetros <= 1000
+        && d.position.distance(cfg.position) <= cfg.raioMetros;
+    }
+    function rawAfter(d) {
+      let p = /databases/$(database)/documents/pontoV3Marcacoes/$(dayId(d.uid,d.epochDay) + '_' + string(d.count));
+      let m = getAfter(p).data;
+      return !exists(p) && m.uid == d.uid && m.epochDay == d.epochDay && m.slot == d.count && m.unidade == d.unidade && m.tipo == d.types[d.count-1] && m.at == now();
+    }
+    function appendDay(d, id) {
+      return worker(d.uid) && d.epochDay == epoch(now()) && d.funcao == employee(d.uid).funcao && d.mode == 'registro'
+        && !exists(/databases/$(database)/documents/pontoDias/$(legacyId(d.uid,d.epochDay))) && d.marcas == [] && d.lastAuditId == '' && rawAfter(d)
+        && (resource == null ? d.count == 1 && d.revision == 1 :
+          resource.data.mode == 'registro' && d.diff(resource.data).affectedKeys().hasOnly(['count','revision','lastAt','updatedAt'])
+          && d.count == resource.data.count + 1 && d.revision == resource.data.revision + 1 && d.lastAt > resource.data.lastAt);
+    }
+    function correctedMark(m, tipo, unit, day) {
+      return m is map && m.keys().hasOnly(['tipo','at','unidade','origem']) && m.tipo == tipo && m.unidade == unit
+        && m.origem == 'ajuste_administrativo' && m.at is timestamp && m.at >= start(day) && m.at < start(day+1) && m.at <= now();
+    }
+    function correctedList(d) {
+      let m = d.marcas;
+      return m is list && m.size() == d.types.size()
+        && correctedMark(m[0],d.types[0],d.unidade,d.epochDay) && correctedMark(m[1],d.types[1],d.unidade,d.epochDay) && m[1].at > m[0].at
+        && (m.size() == 2 || correctedMark(m[2],d.types[2],d.unidade,d.epochDay) && correctedMark(m[3],d.types[3],d.unidade,d.epochDay) && m[2].at > m[1].at && m[3].at > m[2].at);
+    }
+    function correctionDay(d, id) {
+      return isAdmin() && exists(/databases/$(database)/documents/pontoV3Funcionarios/$(d.uid))
+        && d.epochDay <= epoch(now()) && d.mode == 'correcao' && d.count == d.types.size() && correctedList(d)
+        && d.revision == (resource == null ? 0 : resource.data.revision) + 1
+        && (resource == null ? d.funcao == employee(d.uid).funcao :
+          d.uid == resource.data.uid && d.epochDay == resource.data.epochDay && d.funcao == resource.data.funcao
+          && d.unidade == resource.data.unidade && d.types == resource.data.types && d.expectedMinutes == resource.data.expectedMinutes)
+        && d.lastAuditId == 'correcao_' + id + '_' + string(d.revision)
+        && auditPair(d.lastAuditId,'correcao',id,resource == null ? null : resource.data,d);
+    }
+    match /pontoV3Dias/{id} {
+      allow get: if active() && (isAdmin() || (resource == null ? id.matches(request.auth.uid + '_[0-9]+') : resource.data.uid == request.auth.uid));
+      allow list: if pointReadable(resource.data.uid);
+      allow create, update: if dayData(request.resource.data,id) && (request.resource.data.mode == 'registro' ? appendDay(request.resource.data,id) : request.resource.data.mode == 'correcao' && correctionDay(request.resource.data,id));
+    }
+    match /pontoV3Marcacoes/{id} {
+      allow read: if pointReadable(resource.data.uid);
+      allow create: if worker(request.resource.data.uid)
+        && request.resource.data.keys().hasOnly(['uid','epochDay','slot','tipo','at','position','accuracy','unidade'])
+        && validEpoch(request.resource.data.epochDay) && request.resource.data.epochDay == epoch(now()) && week(request.resource.data.epochDay) != 0
+        && request.resource.data.slot is int && request.resource.data.slot >= 1 && request.resource.data.slot <= sequence(epoch(now())).size()
+        && id == dayId(request.resource.data.uid,epoch(now())) + '_' + string(request.resource.data.slot)
+        && request.resource.data.tipo == sequence(epoch(now()))[request.resource.data.slot-1]
+        && request.resource.data.at == now() && request.resource.data.unidade == unitFor(employee(request.resource.data.uid).funcao)
+        && gps(request.resource.data,request.resource.data.unidade)
+        && getAfter(/databases/$(database)/documents/pontoV3Dias/$(dayId(request.resource.data.uid,epoch(now())))).data.count == request.resource.data.slot
+        && getAfter(/databases/$(database)/documents/pontoV3Dias/$(dayId(request.resource.data.uid,epoch(now())))).data.lastAt == now()
+        && getAfter(/databases/$(database)/documents/pontoV3Dias/$(dayId(request.resource.data.uid,epoch(now())))).data.mode == 'registro';
+    }
+    function occurrenceData(d) {
+      return d.uid is string && validEpoch(d.epochDay) && d.epochDay <= epoch(now()) + 366 && reason(d.motivo)
+        && d.tipo in ['falta','atraso','esquecimento','atestado','servico_externo','folga','ferias','afastamento','outro'];
+    }
+    match /pontoV3Ocorrencias/{id} {
+      allow read: if pointReadable(resource.data.uid);
+      allow create: if active() && occurrenceData(request.resource.data)
+        && request.resource.data.keys().hasOnly(['uid','epochDay','tipo','motivo','status','origem','createdAt','adminUid'])
+        && request.resource.data.createdAt == now()
+        && (request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pendente' && request.resource.data.origem == 'funcionario' && request.resource.data.adminUid == ''
+            && !(request.resource.data.tipo in ['ferias','afastamento'])
+          || isAdmin() && exists(/databases/$(database)/documents/pontoV3Funcionarios/$(request.resource.data.uid))
+            && request.resource.data.status == 'aprovada' && request.resource.data.origem == 'administrador' && request.resource.data.adminUid == request.auth.uid);
+      allow update: if isAdmin() && resource.data.status == 'pendente'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decisao','adminUid','decididoEm'])
+        && request.resource.data.status in ['aprovada','rejeitada'] && reason(request.resource.data.decisao)
+        && request.resource.data.adminUid == request.auth.uid && request.resource.data.decididoEm == now();
+    }
+    match /pontoV3Auditoria/{id} {
+      allow read: if active() && (isAdmin() || resource.data.kind == 'correcao' && resource.data.depois.uid == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['kind','target','revision','adminUid','motivo','createdAt','antes','depois'])
+        && request.resource.data.kind in ['funcionario','unidade','correcao'] && reason(request.resource.data.motivo)
+        && request.resource.data.adminUid == request.auth.uid && request.resource.data.createdAt == now()
+        && id == request.resource.data.kind + '_' + request.resource.data.target + '_' + string(request.resource.data.revision)
+        && request.resource.data.depois.lastAuditId == id
+        && request.resource.data.depois == getAfter(/databases/$(database)/documents/$(request.resource.data.kind == 'funcionario' ? 'pontoV3Funcionarios' : request.resource.data.kind == 'unidade' ? 'pontoV3Unidades' : 'pontoV3Dias')/$(request.resource.data.target)).data
+        && request.resource.data.antes == prior(request.resource.data.kind == 'funcionario' ? 'pontoV3Funcionarios' : request.resource.data.kind == 'unidade' ? 'pontoV3Unidades' : 'pontoV3Dias',request.resource.data.target)
+        && request.resource.data.revision == (request.resource.data.antes == null ? 0 : request.resource.data.antes.revision) + 1;
+    }
+
+    // Estoque físico compartilhado da loja; separado de produtosCatalogo.
+    function stockViewAccess() { return isAdmin() || staffIn(['vendedor','supervisor_vendedor','auxiliar_administrativo','tecnico','auxiliar']); }
+    function stockEditAccess() { return isAdmin() || staffIn(['vendedor','supervisor_vendedor','auxiliar_administrativo']); }
+    function stockData(d) {
+      return d.keys().hasOnly(['nome','marca','sku','categoria','unidade','local','minimo','custo','quantidade','ativo','catalogoId','revision','movimentoId','updatedAt','autorUid'])
+        && (!('marca' in d) || d.marca is string && d.marca.size() <= 80)
+        && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 160
+        && d.sku is string && d.sku.size() <= 80 && d.categoria is string && d.categoria.size() <= 80
+        && d.unidade is string && d.unidade.size() >= 1 && d.unidade.size() <= 20 && d.local is string && d.local.size() <= 120
+        && (d.ativo == true || d.quantidade == 0) && d.catalogoId is string && d.catalogoId.size() <= 200 && d.ativo is bool
+        && d.minimo is number && d.minimo >= 0 && d.minimo <= 1000000000
+        && d.custo is number && d.custo >= 0 && d.custo <= 1000000000
+        && d.quantidade is number && d.quantidade >= 0 && d.quantidade <= 1000000000
+        && d.revision is int && d.revision >= 1 && d.updatedAt == request.time && d.autorUid == request.auth.uid;
+    }
+    function stockPair(d,id,before) {
+      let path = /databases/$(database)/documents/estoqueMovimentos/$(d.movimentoId);
+      let m = getAfter(path).data;
+      return !exists(path) && d.movimentoId == id + '_' + string(d.revision)
+        && m.produtoId == id && m.antes == before && m.depois == d && m.at == request.time && m.autorUid == request.auth.uid;
+    }
+    function stockMove(m) {
+      return m.keys().hasOnly(['produtoId','tipo','delta','revision','autorUid','at','motivo','antes','depois'])
+        && m.tipo in ['cadastro','edicao','entrada','saida','contagem']
+        && m.motivo is string && m.motivo.size() >= 3 && m.motivo.size() <= 1000 && m.motivo.matches('(?s)\\S.*\\S')
+        && m.autorUid == request.auth.uid && m.at == request.time && m.revision == m.depois.revision
+        && m.delta == m.depois.quantidade - (m.antes == null ? 0 : m.antes.quantidade)
+        && (m.antes == null ? m.tipo == 'cadastro' && m.revision == 1 && m.depois.ativo == true :
+          m.revision == m.antes.revision + 1 &&
+          (m.tipo == 'edicao' ? m.delta == 0 && m.depois.catalogoId == m.antes.catalogoId :
+            m.antes.ativo == true && m.depois.diff(m.antes).affectedKeys().hasOnly(['quantidade','revision','movimentoId','updatedAt','autorUid'])
+            && (m.tipo == 'entrada' && m.delta > 0 || m.tipo == 'saida' && m.delta < 0 || m.tipo == 'contagem')));
+    }
+    match /estoqueLoja/{id} {
+      allow read: if stockViewAccess();
+      allow create, update: if stockEditAccess() && stockData(request.resource.data)
+        && request.resource.data.revision == (resource == null ? 0 : resource.data.revision) + 1
+        && stockPair(request.resource.data,id,resource == null ? null : resource.data);
+    }
+    match /estoqueMovimentos/{id} {
+      allow read: if stockViewAccess();
+      allow create: if stockEditAccess() && stockMove(request.resource.data)
+        && id == request.resource.data.produtoId + '_' + string(request.resource.data.revision)
+        && request.resource.data.depois.movimentoId == id
+        && request.resource.data.depois == getAfter(/databases/$(database)/documents/estoqueLoja/$(request.resource.data.produtoId)).data
+        && request.resource.data.antes == prior('estoqueLoja',request.resource.data.produtoId);
+    }
+
+  }
+}

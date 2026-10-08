@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Orbiz: compilar local", "type": "npm", "script": "build", "problemMatcher": [] },
+    { "label": "Orbiz: compilar produção (sem publicar)", "type": "npm", "script": "build:production", "problemMatcher": [] },
+    { "label": "Orbiz: testes unitários", "type": "npm", "script": "test", "problemMatcher": [] },
+    { "label": "Orbiz: emuladores locais", "type": "npm", "script": "start", "problemMatcher": [] }
+  ]
+}

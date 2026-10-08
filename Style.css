@@ -1,0 +1,11 @@
+/* ORBIZ — entrada única da estilização. Edite os arquivos abaixo ou acrescente suas personalizações no final. */
+@import "./src/styles/pwa.css";
+@import "./src/styles/base.css";
+@import "./src/styles/layout.css";
+@import "./src/styles/quotes.css";
+@import "./src/styles/stock.css";
+@import "./src/styles/login.css";
+@import "./src/styles/workspace.css";
+@import "./src/styles/navigation.css";
+
+/* PERSONALIZAÇÕES: coloque aqui novos estilos. Recompile para visualizar. */

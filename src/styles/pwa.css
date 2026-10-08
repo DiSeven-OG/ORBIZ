@@ -1,0 +1,107 @@
+#pwaNotices {
+  position: fixed;
+  z-index: 65;
+  bottom: 24px;
+  right: 20px;
+  max-width: 370px;
+  display: grid;
+  gap: 10px;
+  margin-left: 20px;
+}
+.pwa-notice {
+  padding: 15px 18px;
+  background: var(--card);
+  border: 1px solid var(--bd);
+  color: var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 12px 30px #0003;
+  font-size: 12px;
+}
+.pwa-notice[hidden] {
+  display: none;
+}
+.pwa-notice strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.pwa-notice p {
+  margin: 0 0 8px;
+}
+.pwa-notice button {
+  margin-top: 5px;
+  font-size: 12px;
+}
+.pwa-offline {
+  border-color: #b58b35;
+}
+.pwa-login-install {
+  display: block;
+  margin: 0 auto 10px;
+  border: 0;
+  background: transparent;
+  color: #7154c6;
+  font-size: 12px;
+  min-height: 32px;
+  padding: 3px 9px;
+}
+#pwaGuide {
+  width: min(450px, calc(100vw - 30px));
+  max-height: 85dvh;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--bd);
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 20px 70px #0005;
+}
+#pwaGuide::backdrop {
+  background: #040a16a8;
+}
+#pwaGuide h2 {
+  font-size: 22px;
+  margin: 0 0 12px;
+  color: var(--ink);
+}
+#pwaGuide p,
+#pwaGuide li {
+  font-size: 14px;
+  line-height: 1.7;
+}
+#pwaGuide ol {
+  padding-left: 22px;
+}
+#pwaGuide .pwa-guide-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+#pwaGuide button {
+  min-height: 44px;
+}
+#pwaGuide [hidden] {
+  display: none !important;
+}
+@media (max-width:1199px) {
+  #pwaNotices {
+    bottom: calc(85px + env(safe-area-inset-bottom));
+    right: 12px;
+    left: 12px;
+    max-width: none;
+    margin: 0;
+  }
+  .locked #pwaNotices {
+    bottom: 12px;
+  }
+}
+@media print {
+  #pwaNotices,
+  #pwaGuide,
+  .pwa-login-install {
+    display: none !important;
+  }
+}
+[data-pwa=install][hidden] {
+  display: none !important;
+}

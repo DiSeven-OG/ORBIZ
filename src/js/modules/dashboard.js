@@ -1,0 +1,16 @@
+// modules/dashboard.js
+function showHome() {
+  const hr = (/* @__PURE__ */ new Date()).getHours(), greeting = hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite";
+  const shortcut = (t, title, desc, icon) => '<button class="v6-shortcut" data-a="tab" data-t="' + t + '"><svg viewBox="0 0 24 24">' + icon + "</svg><span><b>" + title + "</b><small>" + desc + "</small></span><span>↗</span></button>";
+  const shortcuts = shortcut("ponto", "Meu ponto", "Marcações e ocorrências do dia.", IC.clk) + (CAN_STOCK_VIEW ? shortcut("stock", CAN_STOCK_EDIT ? "Estoque da loja" : "Consultar estoque", "Encontre produtos e confira o saldo.", IC.est) : "") + (CAN_SALES ? shortcut("cat", "Catálogo de produtos", "Produtos e fornecedores organizados.", IC.est) : shortcut("perfil", "Meu perfil", "Seus dados e preferências.", IC.home));
+  const heading = '<div class="v6-page-title"><div><p class="v6-eyebrow">' + esc((/* @__PURE__ */ new Date()).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })) + "</p><h2>" + greeting + ", " + (esc(first(D.perfil.nome)) || "bem-vindo") + '</h2><p class="mut">Seu espaço de trabalho, mais organizado.</p></div>' + (CAN_SALES ? '<button class="pri" data-a="new">+ Novo orçamento</button>' : "") + "</div>";
+  if (!CAN_SALES) {
+    $("#app").innerHTML = heading + '<div class="card"><h3 class="v6-panel-title">Sua rotina, mais simples</h3><div class="v6-shortcuts">' + shortcuts + "</div></div>";
+    return;
+  }
+  const all = D.orc, sum = (l) => l.reduce((a, o) => a + calc(o).tot, 0), env = all.filter((o) => o.status === "Enviado"), apr = all.filter((o) => o.status === "Aprovado");
+  const stats = [["Orçamentos enviados", brl(sum(env)), env.length + " aguardando resposta"], ["Vendas aprovadas", brl(sum(apr)), apr.length + " negócios aprovados"], ["Catálogo", D.cat.length + " produtos", "Produtos dos fornecedores"], ["Meus orçamentos", all.length, "Histórico da sua conta"]].map(([l, n, d]) => '<article class="card v6-stat"><span>' + l + "</span><b>" + esc(n) + "</b><small>" + d + "</small></article>").join("");
+  const rows = [...all].sort((a, b) => b.numero - a.numero).slice(0, 6).map((o) => '<tr data-a="open" data-id="' + esc(o.id) + '"><td><b>' + esc(o.cliente || "(sem cliente)") + "</b><small>#" + esc(o.numero) + " · " + dt(o.criado) + '</small></td><td><span class="tag ' + esc(o.status) + '">' + esc(o.status) + "</span></td><td>" + brl(calc(o).tot) + "</td></tr>").join("");
+  $("#app").innerHTML = heading + '<div class="v6-stat-grid">' + stats + '</div><div class="v6-overview"><section class="card v6-recent"><div class="v6-panel-head"><h3 class="v6-panel-title">Últimos orçamentos</h3><button data-a="tab" data-t="orc">Ver todos ↗</button></div>' + (rows ? '<div class="v6-table-wrap"><table><thead><tr><th>Cliente / orçamento</th><th>Status</th><th>Valor</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<div class="empty">Nenhum orçamento criado ainda. Use Novo orçamento para começar.</div>') + '</section><section class="card"><h3 class="v6-panel-title">Sua rotina, mais simples</h3><div class="v6-shortcuts">' + shortcuts + "</div></section></div>";
+}
+IC.cam = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>';

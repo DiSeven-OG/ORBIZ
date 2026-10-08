@@ -1,0 +1,12 @@
+{
+  "projectId": "orbiz-facility",
+  "appCheckSiteKey": "",
+  "firebase": {
+    "apiKey": "AIzaSyAtPpFoS9UcO9X8Y3Va8mXMxJnV598kxSw",
+    "authDomain": "orbiz-facility.firebaseapp.com",
+    "projectId": "orbiz-facility",
+    "storageBucket": "orbiz-facility.firebasestorage.app",
+    "messagingSenderId": "1047399483051",
+    "appId": "1:1047399483051:web:70a18a257260de6ecad9ee"
+  }
+}

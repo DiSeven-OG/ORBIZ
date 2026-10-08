@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "orbiz-seven",
+    "facility": "orbiz-facility",
+    "local": "orbiz-seven"
+  }
+}

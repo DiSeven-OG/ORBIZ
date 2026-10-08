@@ -1,0 +1,5 @@
+{
+  "compilerOptions": { "target": "ES2022", "checkJs": false },
+  "include": ["src/js/**/*.js"],
+  "exclude": ["node_modules", "public", "public-facility", "test-evidence"]
+}

@@ -1,0 +1,23 @@
+'use strict';
+const {spawnSync}=require('node:child_process');const fs=require('node:fs');const path=require('node:path');
+if(process.versions.node.split('.')[0]!=='22')throw Error('Use Node.js 22 LTS. Consulte README.md.');
+if(!['--test','--browser','--ui-test','--stock-ui-test','--login-ui-test'].includes(process.argv[2])&&process.argv.length>2)throw Error('Somente inicialização e testes locais');
+const root=path.resolve(__dirname,'..');process.chdir(root);
+const config=JSON.parse(fs.readFileSync('.firebaserc'));if((config.projects.local||config.projects.default)!=='orbiz-seven')throw Error('Projeto inválido');
+const env={...process.env,GCLOUD_PROJECT:'orbiz-seven',GOOGLE_CLOUD_PROJECT:'orbiz-seven',FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9199',FIRESTORE_EMULATOR_HOST:'127.0.0.1:8180',FIREBASE_CONFIG:JSON.stringify({projectId:'orbiz-seven',storageBucket:'orbiz-seven.local',databaseURL:'http://127.0.0.1:9000?ns=orbiz-seven'}),FIREBASE_EMULATORS_PATH:process.env.ORBIZ_EMULATOR_CACHE||path.join(root,'.emulator-cache'),CI:'true',FIREBASE_CLI_DISABLE_MOTD:'true',TEMP:path.join(root,'.tmp'),TMP:path.join(root,'.tmp')};
+for(const key of Object.keys(env))if(/^(GOOGLE_APPLICATION_CREDENTIALS|FIREBASE_TOKEN|GOOGLE_ACCESS_TOKEN|GCLOUD_ACCESS_TOKEN|CLOUDSDK_AUTH_.*)$/.test(key))delete env[key];
+env.NODE_OPTIONS='--require "'+path.join(root,'scripts/local-network.cjs').replace(/\\/g,'/')+'"';
+env.XDG_CONFIG_HOME=path.join(root,'.local-config');env.FIREBASE_CLI_DISABLE_UPDATE_CHECK='true';env.NO_UPDATE_NOTIFIER='1';env.METADATA_SERVER_DETECTION='none';
+fs.mkdirSync(env.XDG_CONFIG_HOME,{recursive:true});
+fs.mkdirSync(env.TEMP,{recursive:true});fs.mkdirSync(env.FIREBASE_EMULATORS_PATH,{recursive:true});
+const portableJava=path.join(root,'ferramentas/java/bin');
+const pathKey=Object.keys(env).find(key=>key.toLowerCase()==='path');
+const inheritedPath=pathKey?env[pathKey]:'';
+if(pathKey)delete env[pathKey];
+env.PATH=path.dirname(process.execPath)+path.delimiter+(fs.existsSync(portableJava)?portableJava+path.delimiter:'')+inheritedPath;
+const check=spawnSync('java',['-version'],{env,encoding:'utf8',timeout:20000});const version=(check.stderr||'')+(check.stdout||'');const major=Number(version.match(/version "(\d+)/)?.[1]);if(major<21||!major)throw Error('Java 21+ obrigatório: '+version);
+const cli=path.join(root,'scripts/local-cli.cjs');
+const args=[cli,process.argv[2]?'emulators:exec':'emulators:start','--config','firebase.local.json','--project','orbiz-seven','--only','auth,firestore,hosting'];
+if(process.argv[2])args.push('node tests/all-spark.cjs'+(process.argv[2]==='--browser'?' --browser':process.argv[2]==='--ui-test'?' --browser-only':process.argv[2]==='--stock-ui-test'?' --stock-ui-only':process.argv[2]==='--login-ui-test'?' --login-ui-only':''));
+const result=spawnSync(process.execPath,args,{env,stdio:'inherit'});process.exitCode=result.status??1;
+

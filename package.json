@@ -1,0 +1,34 @@
+{
+  "name": "orbiz",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "build": "node scripts/build-organized.cjs",
+    "build:production": "node scripts/build-organized.cjs --facility",
+    "check": "node scripts/check-organized.cjs",
+    "test": "node --test tests/spark-*.test.cjs tests/structure.test.cjs",
+    "start": "node scripts/build-organized.cjs && node scripts/emulators.cjs",
+    "seed": "node scripts/seed-spark.cjs",
+    "test:emulator": "node scripts/emulators.cjs --test",
+    "test:browser": "node scripts/emulators.cjs --browser"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "5.0.0",
+    "esbuild": "0.25.10",
+    "firebase": "12.4.0",
+    "firebase-tools": "15.32.1",
+    "playwright": "1.62.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.5",
+    "basic-ftp": "^6.2.2",
+    "@opentelemetry/core": "^2.12.0",
+    "re2": "^1.27.0",
+    "uuid": "^11.1.1",
+    "chokidar": "^4.0.3"
+  },
+  "description": "Orbiz — projeto organizado para colaboração, Firebase Spark sem Functions."
+}

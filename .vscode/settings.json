@@ -1,0 +1,6 @@
+{
+  "files.encoding": "utf8", "editor.tabSize": 2,
+  "files.exclude": { "node_modules": true, ".firebase": true, ".emulator-cache": true, ".tmp": true },
+  "search.exclude": { "node_modules": true, "public": true, "public-facility": true, "test-evidence": true },
+  "css.validate": true, "javascript.validate.enable": true
+}

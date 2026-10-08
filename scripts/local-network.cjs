@@ -1,0 +1,6 @@
+'use strict';
+// Aplicado à CLI/runtime apenas. Nega APIs remotas e permite GET dos binários oficiais.
+const http=require('node:http'),https=require('node:https');
+function inspect(args,protocol){let input=args[0];let url;if(typeof input==='string'||input instanceof URL)url=new URL(input);else url=new URL(protocol+'//'+(input.hostname||input.host||'localhost')+(input.path||'/'));const options=typeof args[1]==='object'?args[1]:typeof input==='object'&&!(input instanceof URL)?input:{};const method=(options.method||'GET').toUpperCase();const local=['127.0.0.1','localhost','::1','[::1]'].includes(url.hostname);const binary=method==='GET'&&url.hostname==='storage.googleapis.com'&&url.pathname.startsWith('/firebase-preview-drop/');if(!local&&!binary)throw Error('ORBIZ: acesso externo bloqueado: '+url.hostname);}
+for(const [api,protocol] of [[http,'http:'],[https,'https:']])for(const name of ['request','get']){const original=api[name];api[name]=function(...args){inspect(args,protocol);return original.apply(this,args);};}
+const originalFetch=global.fetch;if(originalFetch)global.fetch=function(input,options){inspect([typeof input==='string'||input instanceof URL?input:input.url,options],'https:');return originalFetch(input,options);};

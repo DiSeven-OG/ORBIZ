@@ -1,0 +1,86 @@
+<!DOCTYPE html><!-- Orbiz: layout integrado; ambiente definido pelo runtime de build --><html lang="pt-BR" data-theme="dark" style="--pri: #6a4fb5; --act: #6a4fb5;">
+  <head>
+    <script src="./runtime.js"></script>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Orbiz</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="./icons/orbiz-192.png">
+    <meta name="theme-color" content="#0f2447">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Orbiz">
+    <meta name="format-detection" content="telephone=no">
+    <link rel="stylesheet" href="./Style.css">
+  </head>
+  <body class="locked">
+    <header>
+      <div class="hin">
+        <button type="button" id="accountToggle" aria-label="Abrir menu da conta" aria-controls="accountMenu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"></path></svg></button>
+        <div class="logo wordmark">orbiz<b>.</b></div>
+        <div class="ht">
+          <h1>Orbiz</h1>
+          <p>Studio Zhen · Automação &amp; Cinema</p>
+        </div>
+        <span class="breadcrumb">Studio Zhen <i>/</i> <b id="bc">Início</b></span>
+        <button type="button" id="headerTheme" aria-label="Alternar tema" title="Alternar tema"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1"></path></svg></button>
+        <button class="hav" id="hav" type="button" aria-label="Abrir opções da conta" aria-controls="accountMenu" aria-expanded="false"><span class="pfa">T</span><span class="hn">Técnico</span></button>
+        <button class="header-logout" id="headerLogout" data-a="logout" aria-label="Sair da conta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M10 12h11m-4-4 4 4-4 4"></path></svg><span>Sair</span></button>
+      </div>
+    </header>
+    <button type="button" id="accountOverlay" aria-label="Fechar menu" hidden=""></button>
+    <aside id="accountMenu" aria-label="Opções da conta" hidden="">
+      <div class="account-heading">
+        <b>Sua conta</b>
+        <button type="button" id="accountClose" aria-label="Fechar opções da conta">×</button>
+      </div>
+      <div id="accountItems"></div>
+      <p>Opções disponíveis para sua função.</p>
+    </aside>
+    <nav class="tabs" aria-label="Navegação">
+      <a class="brand" aria-label="Orbiz"><span class="bm">o</span>orbiz<span class="bd">.</span></a>
+      <span class="eb">SEU ESPAÇO DE TRABALHO</span>
+      <button data-a="tab" data-t="home">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h14V10M10 20v-6h4v6"></path></svg><span>Início</span>
+</button>
+      <button data-a="tab" data-t="orc">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9z"></path></svg><span>Vendas</span>
+</button>
+      <button data-a="tab" data-t="cat">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5"></path></svg><span>Catálogo</span>
+</button>
+      <button data-a="tab" data-t="cfg">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg><span>Ajustes</span>
+</button>
+      <button data-a="tab" data-t="perfil">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 4-6 8-6s8 2 8 6"></path></svg><span>Perfil</span>
+</button>
+      <button data-a="tab" data-t="stock"><svg viewBox="0 0 24 24"><path d="M3 7h18v14H3zM3 7l4-4h10l4 4M9 12h6"></path></svg><span>Estoque</span></button>
+      <button data-a="tab" data-t="ponto"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span>Ponto</span></button>
+      <div class="sbx">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>
+        <div><b>Studio Zhen</b>Automação &amp; Cinema</div>
+      </div>
+    </nav>
+    <main>
+      <div id="sub"></div>
+      <div id="app"></div>
+    </main>
+    <img id="logoEmp" alt="" style="display:none" src="./assets/images/brand-5071712265cd.png">
+    <div id="fab" class="fab" style="display:none"></div>
+    <div id="toast" class=""></div>
+    <div id="print"></div>
+    <script src="./app.js" defer=""></script>
+    <div id="gate" class="gate"></div>
+    <script src="./estoque-api.js" defer=""></script>
+    <script src="./estoque.js" defer=""></script>
+    <script src="./ponto-spark-core.js" defer=""></script>
+    <script src="./ponto-spark.js" defer=""></script>
+    <script src="./ponto.js" defer=""></script>
+    <script src="./breadcrumb.js" defer=""></script>
+    <script src="./navigation.js" defer=""></script>
+    <script src="./pwa.js" defer=""></script>
+  </body>
+</html>
