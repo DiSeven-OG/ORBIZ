@@ -1,0 +1,45 @@
+name: Orbiz - avisos de boletos
+on:
+  schedule:
+    - cron: '17 12,19 * * *'
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: 'Somente conferir, sem enviar'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: orbiz-avisos-boletos
+  cancel-in-progress: false
+jobs:
+  avisos:
+    if: github.event_name == 'workflow_dispatch' || vars.ORBIZ_NOTIFICACOES_ATIVAS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: notifications/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: notifications
+      - name: Verificar e enviar
+        env:
+          ORBIZ_FIREBASE_API_KEY: ${{ secrets.ORBIZ_FIREBASE_API_KEY }}
+          ORBIZ_SENDER_EMAIL: ${{ secrets.ORBIZ_SENDER_EMAIL }}
+          ORBIZ_SENDER_PASSWORD: ${{ secrets.ORBIZ_SENDER_PASSWORD }}
+          ORBIZ_VAPID_PUBLIC_KEY: ${{ secrets.ORBIZ_VAPID_PUBLIC_KEY }}
+          ORBIZ_VAPID_PRIVATE_KEY: ${{ secrets.ORBIZ_VAPID_PRIVATE_KEY }}
+          ORBIZ_NOTIFICACOES_ATIVAS: ${{ vars.ORBIZ_NOTIFICACOES_ATIVAS }}
+          SIMULAR: ${{ github.event_name == 'workflow_dispatch' && inputs.simular }}
+        working-directory: notifications
+        run: |
+          if [ "$SIMULAR" = "true" ]; then
+            node send-reminders.cjs
+          else
+            node send-reminders.cjs --send
+          fi
